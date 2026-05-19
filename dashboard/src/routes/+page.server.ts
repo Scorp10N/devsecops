@@ -39,7 +39,9 @@ export const load: PageServerLoad = async () => {
         .filter((n) => n.startsWith('snapshot-') && n.endsWith('.json') && n !== 'snapshot-latest.json')
         .sort()
         .slice(-30);
-      return Promise.all(names.map((n) => ghFetch<PostureSnapshot>(`posture/${n}`, token)));
+      const snapshots = await Promise.all(names.map((n) => ghFetch<PostureSnapshot>(`posture/${n}`, token)));
+      // Filter out snapshots from before the schema change (old schema used total_active/by_severity)
+      return snapshots.filter((s) => s && typeof (s as unknown as Record<string, unknown>).total === 'object');
     })(),
   ]);
 

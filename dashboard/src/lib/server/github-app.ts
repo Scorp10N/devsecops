@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createSign } from 'node:crypto';
 
 interface Config {
   appId: string;
@@ -45,7 +46,7 @@ export async function getInstallationToken(): Promise<string> {
 
 async function mintToken(): Promise<string> {
   const { installationId } = getConfig();
-  const jwt = await generateAppJWT();
+  const jwt = generateAppJWT();
   const res = await fetch(
     `https://api.github.com/app/installations/${installationId}/access_tokens`,
     {
@@ -72,7 +73,7 @@ async function mintToken(): Promise<string> {
   return data.token;
 }
 
-async function generateAppJWT(): Promise<string> {
+function generateAppJWT(): string {
   const { appId, privateKey } = getConfig();
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: 'RS256', typ: 'JWT' };
@@ -82,26 +83,8 @@ async function generateAppJWT(): Promise<string> {
     Buffer.from(JSON.stringify(obj)).toString('base64url');
 
   const unsigned = `${b64url(header)}.${b64url(payload)}`;
-  const key = await crypto.subtle.importKey(
-    'pkcs8',
-    pemToDer(privateKey),
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  const sig = await crypto.subtle.sign(
-    'RSASSA-PKCS1-v1_5',
-    key,
-    new TextEncoder().encode(unsigned)
-  );
-  const sigB64 = Buffer.from(new Uint8Array(sig)).toString('base64url');
-  return `${unsigned}.${sigB64}`;
-}
-
-function pemToDer(pem: string): ArrayBuffer {
-  const b64 = pem.replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
-  const bin = atob(b64);
-  const buf = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-  return buf.buffer;
+  const sign = createSign('RSA-SHA256');
+  sign.update(unsigned);
+  const sig = sign.sign(privateKey).toString('base64url');
+  return `${unsigned}.${sig}`;
 }
