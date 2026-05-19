@@ -507,6 +507,22 @@ Manual test checklist (no automated E2E — server reads private repo, requires 
 
 ---
 
+## Image Storage
+
+The `devsecops` Docker image is **built locally** (same pattern as `transcriber`, `hermes`, `camofox`). The image lives in the local Docker cache on the host machine. Source is always available at `~/Projects/devsecops/dashboard/` so rebuilding is always possible.
+
+```bash
+./yantra build devsecops   # rebuild after code changes
+```
+
+No registry push is required for single-machine use.
+
+---
+
+**GHCR migration:** tracked in `devsecops/CLAUDE.md` (backlog section) — when ready, a CI workflow will build and push `ghcr.io/scorp10n/devsecops-dashboard:latest` on merge to main, and the `build:` block in `MyLocalLLM/docker-compose.yml` will be replaced with `image:`. Not part of this implementation.
+
+---
+
 ## Future Migrations
 
 The `+page.server.ts` load function is the seam. To change the data source (different repo, different auth):
