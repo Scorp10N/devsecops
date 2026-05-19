@@ -43,6 +43,13 @@
     baseline = next;
     showBanner = false;
   }
+
+  function fmtTs(iso: string): string {
+    return new Date(iso).toLocaleString(undefined, {
+      month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
+  }
 </script>
 
 <svelte:head>
@@ -50,35 +57,59 @@
 </svelte:head>
 
 <div class="max-w-4xl mx-auto px-6 py-10">
-  <div class="flex justify-between items-center mb-8">
-    <div>
-      <h1 class="text-2xl font-bold">Security Posture</h1>
-      <p class="text-sm text-gray-400">Scorp10N</p>
-    </div>
-  </div>
 
+  <!-- Header -->
+  <header class="mb-10 anim">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <div class="label mb-2">security posture</div>
+        <h1 class="font-display text-3xl font-700 tracking-tight" style="color:var(--txt);letter-spacing:-0.02em;">
+          Scorp10N
+        </h1>
+      </div>
+      <div class="flex flex-col items-end gap-1 pt-1">
+        <div class="flex items-center gap-2">
+          <div class="status-live"></div>
+          <span style="font-size:10px;color:var(--txt-2);letter-spacing:0.1em;">LIVE</span>
+        </div>
+        {#if data.posture}
+          <span style="font-size:10px;color:var(--txt-3);">
+            {fmtTs(data.posture.generated_at)}
+          </span>
+        {/if}
+      </div>
+    </div>
+    <div style="height:1px;background:linear-gradient(90deg,var(--border-acc),transparent);margin-top:16px;"></div>
+  </header>
+
+  <!-- Alert banner -->
   {#if showBanner && baseline && data.posture}
-    <AlertBanner
-      current={data.posture.total}
-      {baseline}
-      onDismiss={dismiss}
-    />
-  {/if}
-
-  {#if data.postureError}
-    <div class="bg-red-50 border border-red-200 rounded p-4 mb-6 text-sm text-red-700">
-      {data.postureError}
+    <div class="anim anim-1">
+      <AlertBanner
+        current={data.posture.total}
+        {baseline}
+        onDismiss={dismiss}
+      />
     </div>
   {/if}
 
-  {#if data.posture}
-    <section class="mb-10">
-      <PostureOverview posture={data.posture} history={data.history} />
-    </section>
-
-    <section>
-      <h2 class="text-lg font-semibold mb-4">Findings by tool</h2>
-      <ToolDrilldown findings={data.findings} repos={Object.keys(data.posture.by_repo)} />
-    </section>
+  <!-- Fetch error -->
+  {#if data.postureError}
+    <div class="card anim anim-1" style="border-color:rgba(255,63,63,.25);background:rgba(255,63,63,.05);padding:12px 16px;margin-bottom:24px;">
+      <span style="color:var(--c-critical);font-size:11px;">! {data.postureError}</span>
+    </div>
   {/if}
+
+  <!-- Main content -->
+  {#if data.posture}
+    <div class="anim anim-2" style="margin-bottom:32px;">
+      <PostureOverview posture={data.posture} history={data.history} />
+    </div>
+
+    <div class="anim anim-3">
+      <div class="label mb-4">findings by tool</div>
+      <ToolDrilldown findings={data.findings} repos={Object.keys(data.posture.by_repo)} />
+    </div>
+  {/if}
+
 </div>
