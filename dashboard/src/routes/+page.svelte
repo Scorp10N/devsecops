@@ -1,69 +1,54 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import '../app.css';
-  import { getToken, setToken, clearToken } from '$lib/auth';
-  import { fetchPosture, fetchFindings, fetchPostureHistory } from '$lib/github';
-  import TokenGate from '$lib/components/TokenGate.svelte';
+  import type { PageData } from './$types';
   import PostureOverview from '$lib/components/PostureOverview.svelte';
   import ToolDrilldown from '$lib/components/ToolDrilldown.svelte';
-  import type { NormalizedFindings, PostureSnapshot } from '$lib/types';
+  import AlertBanner from '$lib/components/AlertBanner.svelte';
+  import type { Summary } from '$lib/types';
 
-  const REPOS = ['resumeforge', 'resumeforge-cloud'];
+  interface Baseline { critical: number; high: number; snapshot_date: string }
+  const BASELINE_KEY = 'security-dashboard:baseline';
 
-  let token = $state<string | null>(null);
-  let posture = $state<PostureSnapshot | null>(null);
-  let findings = $state<Record<string, NormalizedFindings>>({});
-  let history = $state<PostureSnapshot[]>([]);
-  let error = $state<string | null>(null);
-  let loading = $state(false);
+  let { data }: { data: PageData } = $props();
 
-  onMount(() => {
-    token = getToken();
-    if (token) loadData(token);
+  let baseline = $state<Baseline | null>(null);
+  let showBanner = $state(false);
+
+  $effect(() => {
+    if (!data.posture) return;
+    const raw = localStorage.getItem(BASELINE_KEY);
+    if (!raw) {
+      localStorage.setItem(BASELINE_KEY, JSON.stringify({
+        critical: data.posture.total.critical,
+        high: data.posture.total.high,
+        snapshot_date: data.posture.generated_at,
+      }));
+      return;
+    }
+    const b: Baseline = JSON.parse(raw);
+    baseline = b;
+    showBanner =
+      data.posture.total.critical > b.critical ||
+      data.posture.total.high > b.high;
   });
 
-  async function loadData(pat: string) {
-    loading = true;
-    error = null;
-    try {
-      posture = await fetchPosture(pat);
-
-      const findingsMap: Record<string, NormalizedFindings> = {};
-      for (const repo of REPOS) {
-        try {
-          findingsMap[repo] = await fetchFindings(pat, repo);
-        } catch (e) {
-          if (e instanceof Error && e.message === 'auth') throw e;
-        }
-      }
-      findings = findingsMap;
-      history = await fetchPostureHistory(pat);
-    } catch (e) {
-      if (e instanceof Error && e.message === 'auth') {
-        clearToken();
-        token = null;
-        error = 'Token invalid or expired — please sign in again.';
-      } else {
-        error = e instanceof Error ? e.message : 'Unknown error loading data.';
-      }
-    } finally {
-      loading = false;
-    }
+  function dismiss() {
+    if (!data.posture) return;
+    const next: Baseline = {
+      critical: data.posture.total.critical,
+      high: data.posture.total.high,
+      snapshot_date: data.posture.generated_at,
+    };
+    localStorage.setItem(BASELINE_KEY, JSON.stringify(next));
+    baseline = next;
+    showBanner = false;
   }
 
-  function handleToken(pat: string) {
-    setToken(pat);
-    token = pat;
-    loadData(pat);
-  }
-
-  function handleSignOut() {
-    clearToken();
-    token = null;
-    posture = null;
-    findings = {};
-    history = [];
-    error = null;
+  function fmtTs(iso: string): string {
+    return new Date(iso).toLocaleString(undefined, {
+      month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
   }
 </script>
 
@@ -71,42 +56,60 @@
   <title>Security Dashboard — Scorp10N</title>
 </svelte:head>
 
-{#if !token}
-  <TokenGate onToken={handleToken} />
-{:else if loading}
-  <div class="flex items-center justify-center min-h-screen">
-    <p class="text-gray-400 text-sm">Loading security data...</p>
-  </div>
-{:else}
-  <div class="max-w-4xl mx-auto px-6 py-10">
-    <div class="flex justify-between items-center mb-8">
+<div class="max-w-4xl mx-auto px-6 py-10">
+
+  <!-- Header -->
+  <header class="mb-10 anim">
+    <div class="flex items-start justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold">Security Posture</h1>
-        <p class="text-sm text-gray-400">Scorp10N</p>
+        <div class="label mb-2">security posture</div>
+        <h1 class="font-display text-3xl font-700 tracking-tight" style="color:var(--txt);letter-spacing:-0.02em;">
+          Scorp10N
+        </h1>
       </div>
-      <button
-        onclick={handleSignOut}
-        class="text-sm text-gray-400 hover:text-gray-600 underline"
-      >
-        Sign out
-      </button>
+      <div class="flex flex-col items-end gap-1 pt-1">
+        <div class="flex items-center gap-2">
+          <div class="status-live"></div>
+          <span style="font-size:10px;color:var(--txt-2);letter-spacing:0.1em;">LIVE</span>
+        </div>
+        {#if data.posture}
+          <span style="font-size:10px;color:var(--txt-3);">
+            {fmtTs(data.posture.generated_at)}
+          </span>
+        {/if}
+      </div>
+    </div>
+    <div style="height:1px;background:linear-gradient(90deg,var(--border-acc),transparent);margin-top:16px;"></div>
+  </header>
+
+  <!-- Alert banner -->
+  {#if showBanner && baseline && data.posture}
+    <div class="anim anim-1">
+      <AlertBanner
+        current={data.posture.total}
+        {baseline}
+        onDismiss={dismiss}
+      />
+    </div>
+  {/if}
+
+  <!-- Fetch error -->
+  {#if data.postureError}
+    <div class="card anim anim-1" style="border-color:rgba(255,63,63,.25);background:rgba(255,63,63,.05);padding:12px 16px;margin-bottom:24px;">
+      <span style="color:var(--c-critical);font-size:11px;">! {data.postureError}</span>
+    </div>
+  {/if}
+
+  <!-- Main content -->
+  {#if data.posture}
+    <div class="anim anim-2" style="margin-bottom:32px;">
+      <PostureOverview posture={data.posture} history={data.history} />
     </div>
 
-    {#if error}
-      <div class="bg-red-50 border border-red-200 rounded p-4 mb-6 text-sm text-red-700">
-        {error}
-      </div>
-    {/if}
+    <div class="anim anim-3">
+      <div class="label mb-4">findings by tool</div>
+      <ToolDrilldown findings={data.findings} repos={Object.keys(data.posture.by_repo)} />
+    </div>
+  {/if}
 
-    {#if posture}
-      <section class="mb-10">
-        <PostureOverview {posture} {history} />
-      </section>
-
-      <section>
-        <h2 class="text-lg font-semibold mb-4">Findings by tool</h2>
-        <ToolDrilldown {findings} repos={REPOS} />
-      </section>
-    {/if}
-  </div>
-{/if}
+</div>

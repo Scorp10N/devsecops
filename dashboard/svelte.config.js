@@ -1,22 +1,10 @@
-import adapter from '@sveltejs/adapter-static';
+import adapter from '@sveltejs/adapter-node';
 
 export default {
   kit: {
-    adapter: adapter({
-      pages: 'build',
-      assets: 'build',
-      fallback: '404.html',
-      precompress: false,
-    }),
+    adapter: adapter(),
     paths: {
-      base: process.env.NODE_ENV === 'production' ? '/devsecops' : '',
-    },
-    prerender: {
-      handleHttpError: ({ path, referrer, message }) => {
-        // Ignore missing favicon
-        if (path.endsWith('/favicon.png')) return;
-        throw new Error(message);
-      },
+      base: '/devsecops',
     },
   },
 };
