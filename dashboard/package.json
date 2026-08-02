@@ -19,7 +19,7 @@
 		"@tailwindcss/postcss": "^4.2.4",
 		"@types/node": "^25.9.0",
 		"autoprefixer": "^10.5.0",
-		"postcss": "^8.5.12",
+		"postcss": "^8.5.25",
 		"svelte": "^5.55.2",
 		"svelte-check": "^4.4.6",
 		"tailwindcss": "^4.2.4",
